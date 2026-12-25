@@ -19,3 +19,18 @@ Status 2026-10-09: does not compile. 1,010 errors in 140 of 382 files (first pas
 Server-only port compiles and boots on 26.2. See ../FINDINGS.md. Helpers: tools/fix.py (error-driven
 renames), tools/boot.sh (rebuild + boot a 26.2 server, needs rig/run26.py and jars26 in the job tmp dir,
 paths are hardcoded in boot.sh and need editing on another machine).
+
+## Atlas roads (worlds made with the elysium_atlas mod)
+
+Old roads between the atlas's ruined cities and warp stations, on top of the structure roads. There is no town layer yet.
+Off by default. Turn on in `config/roadweaver/roadweaver.json`:
+
+```json
+{"planning": {"atlasRoads": true, "roadWear": 0.25}}
+```
+
+- `atlasRoads`: neighbouring places are always linked, some looser pairs depend on the world seed, and each road
+  wanders on seeded noise, then settles for the flattest dry ground near that line (`planning/AtlasNetwork.java`).
+- `roadWear` (0 to 0.9): share of the road surface lost to time, in seeded stretches and ragged patches.
+
+To back out, set `atlasRoads` to false. Roads already planned or built in a world stay.

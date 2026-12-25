@@ -296,12 +296,13 @@ public final class RoadPlanningService {
         List<BlockPos> points = new ArrayList<>();
         HashSet<Long> seenPos = new HashSet<>();
         collectStructurePointsInto(level, minBlockX, minBlockZ, maxBlockX, maxBlockZ, points, seenPos);
-        if (points.size() < 2) return;
+        List<StructureConnection> oldRoads = AtlasRoads.connectionsIn(level, minBlockX, minBlockZ, maxBlockX, maxBlockZ);
+        if (points.size() < 2 && oldRoads.isEmpty()) return;
 
         ModConfig cfg0 = ConfigService.get();
         NetworkPlanner planner = NetworkPlannerFactory.create(cfg0.planning().planningAlgorithm());
         List<StructureConnection> primaryEdges = planner.plan(points, RoadConstants.DEFAULT_PLAN_MAX_EDGE_LEN_BLOCKS);
-        if (primaryEdges.isEmpty()) return;
+        if (primaryEdges.isEmpty() && oldRoads.isEmpty()) return;
 
         WorldDataProvider provider = WorldDataProvider.getInstance();
         List<StructureConnection> existing = provider.getStructureConnections(level);
@@ -329,6 +330,7 @@ public final class RoadPlanningService {
 
         ArrayList<StructureConnection> incoming = new ArrayList<>(primaryEdges);
         incoming.addAll(bridges);
+        incoming.addAll(oldRoads);
         List<StructureConnection> merged = mergeConnections(existing, incoming);
         if (merged.size() != (existing == null ? 0 : existing.size())) {
             provider.setStructureConnections(level, merged);
@@ -395,7 +397,8 @@ public final class RoadPlanningService {
                     if (seenPos.add(kt)) points.add(t);
                 }
             }
-            if (points.size() < 2) return new PlannedRegionResult(List.of());
+            List<StructureConnection> oldRoads = new ArrayList<>(AtlasRoads.connectionsIn(level, minBlockX, minBlockZ, maxBlockX, maxBlockZ));
+            if (points.size() < 2 && oldRoads.isEmpty()) return new PlannedRegionResult(List.of());
 
             ArrayList<StructureConnection> existingInRect = new ArrayList<>();
             HashSet<PlannedPathKey> existingEdgeKeys = new HashSet<>();
@@ -410,7 +413,7 @@ public final class RoadPlanningService {
             ModConfig cfg0 = ConfigService.get();
             NetworkPlanner planner = NetworkPlannerFactory.create(cfg0.planning().planningAlgorithm());
             List<StructureConnection> primaryEdges = planner.plan(points, RoadConstants.DEFAULT_PLAN_MAX_EDGE_LEN_BLOCKS);
-            if (primaryEdges.isEmpty() && existingInRect.isEmpty()) return new PlannedRegionResult(List.of());
+            if (primaryEdges.isEmpty() && existingInRect.isEmpty() && oldRoads.isEmpty()) return new PlannedRegionResult(List.of());
 
             ArrayList<StructureConnection> filteredPrimary = new ArrayList<>();
             for (StructureConnection c : primaryEdges) {
@@ -429,6 +432,10 @@ public final class RoadPlanningService {
 
             ArrayList<StructureConnection> incoming = new ArrayList<>(filteredPrimary);
             incoming.addAll(bridges);
+            HashSet<PlannedPathKey> knownKeys = new HashSet<>();
+            for (StructureConnection c : existingSnapshot) knownKeys.add(PlannedPathKey.of(c));
+            oldRoads.removeIf(c -> knownKeys.contains(PlannedPathKey.of(c)));
+            incoming.addAll(oldRoads);
             planRoadTerrain(level, minBlockX, minBlockZ, maxBlockX, maxBlockZ, incoming);
             return new PlannedRegionResult(incoming);
         }).thenAccept((PlannedRegionResult result) -> {

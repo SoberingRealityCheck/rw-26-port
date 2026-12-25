@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
  *
  * Reached through method handles so RoadWeaver has no build dependency on the atlas mod.
  */
-final class AtlasHeights {
+public final class AtlasHeights {
     private static final Logger LOG = LoggerFactory.getLogger("RoadWeaver/AtlasHeights");
 
     private final MethodHandle column, columnHeight, hills, roughness;
@@ -32,7 +32,7 @@ final class AtlasHeights {
     }
 
     /** Null when the atlas mod is absent, inactive for this world, or has a different shape than expected. */
-    static AtlasHeights find() {
+    public static AtlasHeights find() {
         try {
             ClassLoader loader = AtlasHeights.class.getClassLoader();
             Class<?> atlasClass = Class.forName("dev.elysium.atlas.Atlas", true, loader);
@@ -58,7 +58,11 @@ final class AtlasHeights {
         }
     }
 
-    int height(int x, int z) {
+    public Object atlas() {
+        return atlas;
+    }
+
+    public int height(int x, int z) {
         try {
             double h = (double) columnHeight.invoke(column.invoke(atlas, x, z));
             double local = (double) hills.invoke(atlas, x, z);

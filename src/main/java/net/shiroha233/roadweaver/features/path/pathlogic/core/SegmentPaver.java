@@ -46,6 +46,10 @@ public final class SegmentPaver {
             int y = heights[i];
             BlockPos pos = new BlockPos(widthBlock.getX(), y, widthBlock.getZ());
 
+            if (RoadWear.worn(world.getSeed(), pos.getX(), pos.getZ(), cfg.planning().roadWear())) {
+                continue;
+            }
+
             if (StructureAvoidanceService.shouldAvoid(world, pos)) {
                 continue;
             }
