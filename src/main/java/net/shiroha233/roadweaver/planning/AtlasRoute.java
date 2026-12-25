@@ -18,6 +18,7 @@ public final class AtlasRoute {
     private static final double EASY = 0.12;
     private static final double STEEPEST = 0.4;
     private static final double WATER = 6;
+    private static final double KEPT_CLEAR = 1000;
     private static final int[][] MOVES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1},
             {2, 1}, {2, -1}, {-2, 1}, {-2, -1}, {1, 2}, {1, -2}, {-1, 2}, {-1, -2}};
 
@@ -26,7 +27,8 @@ public final class AtlasRoute {
     private record Open(int cx, int cz, double cost, double guess) {}
 
     /** Points {x, z} from start to end. {@code surface} is what is walked on: the ground, or the water's top. */
-    public static List<int[]> find(int x0, int z0, int x1, int z1, IntBinaryOperator surface, AtlasNetwork.Footprint wet) {
+    public static List<int[]> find(int x0, int z0, int x1, int z1, IntBinaryOperator surface, AtlasNetwork.Footprint wet,
+                                   AtlasNetwork.Footprint keepClear) {
         int gx = Math.floorDiv(x1 - x0 + CELL / 2, CELL), gz = Math.floorDiv(z1 - z0 + CELL / 2, CELL);
         int minX = Math.min(0, gx) - ROOM / CELL, maxX = Math.max(0, gx) + ROOM / CELL;
         int minZ = Math.min(0, gz) - ROOM / CELL, maxZ = Math.max(0, gz) + ROOM / CELL;
@@ -55,6 +57,7 @@ public final class AtlasRoute {
                 double length = CELL * Math.hypot(m[0], m[1]), grade = Math.abs(height - h) / length;
                 double cost = 1 + (grade / EASY) * (grade / EASY) + (grade > STEEPEST ? 40 : 0);
                 if (wet.at(x, z) || wet.at(x - m[0] * CELL / 2, z - m[1] * CELL / 2)) cost += WATER;
+                if (keepClear.at(x, z)) cost += KEPT_CLEAR;
                 double total = o.cost + length * cost;
                 if (total < best[there]) {
                     best[there] = total;

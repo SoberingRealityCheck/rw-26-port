@@ -115,6 +115,8 @@ public final class AtlasNetwork {
 
     /** Where the line from a place's centre towards (tx, tz) leaves its box, plus the margin. */
     private static double[] edge(Place p, double tx, double tz) {
+        // a stop is a bare point: the roads on both sides meet on it
+        if (p.minX() == p.maxX() && p.minZ() == p.maxZ()) return new double[] {p.x(), p.z()};
         double dx = tx - p.x(), dz = tz - p.z(), d = Math.hypot(dx, dz);
         if (d == 0) return new double[] {p.x(), p.z()};
         double sx = dx == 0 ? Double.MAX_VALUE : ((p.maxX() - p.minX()) / 2.0 + MARGIN) / Math.abs(dx);

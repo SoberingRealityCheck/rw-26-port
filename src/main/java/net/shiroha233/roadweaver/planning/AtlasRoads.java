@@ -55,10 +55,21 @@ public final class AtlasRoads {
         AtlasHeights heights = land;
         List<BlockPos> out = new ArrayList<>();
         for (int[] p : AtlasRoute.find(connection.from().getX(), connection.from().getZ(),
-                connection.to().getX(), connection.to().getZ(), heights::surface, heights::wet)) {
+                connection.to().getX(), connection.to().getZ(), heights::surface, heights::wet, keptClear())) {
             out.add(new BlockPos(p[0], heights.surface(p[0], p[1]), p[1]));
         }
         return out;
+    }
+
+    private static AtlasNetwork.Footprint keptClear() {
+        int[][] circles = ConfigService.get().planning().atlasKeepClear();
+        return (x, z) -> {
+            for (int[] c : circles) {
+                long dx = x - c[0], dz = z - c[1];
+                if (dx * dx + dz * dz <= (long) c[2] * c[2]) return true;
+            }
+            return false;
+        };
     }
 
     /** One above the top water block of an atlas river or lake here, or Integer.MIN_VALUE where there is none. */
@@ -83,7 +94,13 @@ public final class AtlasRoads {
         if (heights == null) return List.of();
         if (builtFor != level) {
             List<AtlasNetwork.Place> places = places(heights.atlas());
-            legs = AtlasNetwork.build(places, level.getSeed(), heights::height, heights::wet, level.getSeaLevel());
+            for (int[] s : ConfigService.get().planning().atlasStops()) {
+                places.add(new AtlasNetwork.Place("stop " + s[0] + " " + s[1], s[0], s[1], s[0], s[1]));
+            }
+            // the points a road is strung through stay off water and out of the circles alike
+            AtlasNetwork.Footprint clear = keptClear();
+            legs = AtlasNetwork.build(places, level.getSeed(), heights::height,
+                    (x, z) -> heights.wet(x, z) || clear.at(x, z), level.getSeaLevel());
             Set<Long> keys = new HashSet<>();
             for (AtlasNetwork.Leg l : legs) keys.add(key(l.fromX(), l.fromZ(), l.toX(), l.toZ()));
             legKeys = keys;

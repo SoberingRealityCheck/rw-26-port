@@ -24,11 +24,17 @@ public final class PlanningConfig implements SubConfig {
     /** Also link the atlas mod's cities and warp stations (AtlasRoads). */
     private boolean atlasRoads = false;
     private boolean roadBlend = true;
+    /** Extra points [x, z] the old roads run through, such as one near spawn. */
+    private int[][] atlasStops = {};
+    /** Circles [x, z, radius] the old roads stay out of. */
+    private int[][] atlasKeepClear = {};
     /** Share of the road surface lost to time, 0..1. */
     private double roadWear = 0;
 
     @Override
     public void sanitize() {
+        atlasStops = rows(atlasStops, 2);
+        atlasKeepClear = rows(atlasKeepClear, 3);
         roadWear = Double.isNaN(roadWear) ? 0 : Math.max(0, Math.min(0.9, roadWear));
         if (initialPlanRadiusChunks <= 0) initialPlanRadiusChunks = 64;
         initialPlanRadiusChunks = Math.min(RoadConstants.COARSE_REGION_MAX_RADIUS_CHUNKS, initialPlanRadiusChunks);
@@ -57,11 +63,22 @@ public final class PlanningConfig implements SubConfig {
         copy.terrainSamplingMode = this.terrainSamplingMode;
         copy.atlasRoads = this.atlasRoads;
         copy.roadBlend = this.roadBlend;
+        copy.atlasStops = rows(this.atlasStops, 2);
+        copy.atlasKeepClear = rows(this.atlasKeepClear, 3);
         copy.roadWear = this.roadWear;
         return copy;
     }
 
     public boolean atlasRoads() { return atlasRoads; }
+
+    public int[][] atlasStops() { return atlasStops; }
+    public int[][] atlasKeepClear() { return atlasKeepClear; }
+
+    /** A copy without missing or short entries. */
+    private static int[][] rows(int[][] in, int length) {
+        if (in == null) return new int[0][];
+        return java.util.Arrays.stream(in).filter(r -> r != null && r.length == length).map(int[]::clone).toArray(int[][]::new);
+    }
 
     /** Roads lie on the ground as it is, in its own blocks, instead of being graded and paved. */
     public boolean roadBlend() { return roadBlend; }

@@ -39,6 +39,15 @@ Off by default. Turn on in `config/roadweaver/roadweaver.json`:
 - A road into a city runs on until it reaches the city's first streets or lots.
 - `roadWear` (0 to 0.9): share of the road surface lost to time, in seeded stretches and ragged patches.
 
+Two more `planning` settings shape the atlas roads:
+
+```json
+{"atlasStops": [[-679095, -297536]], "atlasKeepClear": [[-678865, -297710, 150]]}
+```
+
+`atlasStops` adds points [x, z] the network runs through, such as one near spawn. `atlasKeepClear` lists circles
+[x, z, radius] the roads go round. Both are empty by default.
+
 ## How roads sit on the land
 
 `planning.roadBlend` (default true) applies to every road the mod makes. Nothing is cut or filled: the track is
