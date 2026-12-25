@@ -1,6 +1,7 @@
 /* 文件职责：铺设道路段的基础路面。 */
 package net.shiroha233.roadweaver.features.path.pathlogic.core;
 
+import net.minecraft.tags.FluidTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
@@ -38,6 +39,11 @@ public final class SegmentPaver {
         if (positions.isEmpty())
             return;
 
+        if (cfg.planning().roadBlend()) {
+            BlendedPaver.pave(world, seg, segmentIndex, centers, cfg);
+            return;
+        }
+
         int[] heights = RoadHeightInterpolator.batchInterpolate(positions, segmentIndex, centers, targetY);
         Map<Identifier, NaturalMaterials> naturalMaterials = roadType == 1 ? new HashMap<>() : Map.of();
 
@@ -45,6 +51,19 @@ public final class SegmentPaver {
             BlockPos widthBlock = positions.get(i);
             int y = heights[i];
             BlockPos pos = new BlockPos(widthBlock.getX(), y, widthBlock.getZ());
+
+            if (cfg.planning().atlasRoads()
+                    && OldCrossing.place(world, pos.getX(), pos.getZ(), segmentIndex, centers, cfg.planning().roadWear())) {
+                continue;
+            }
+
+            if (RoadWear.worn(world.getSeed(), pos.getX(), pos.getZ(), cfg.planning().roadWear())) {
+                continue;
+            }
+
+            if (cfg.planning().atlasRoads() && underWater(world, pos)) {
+                continue;
+            }
 
             if (StructureAvoidanceService.shouldAvoid(world, pos)) {
                 continue;
@@ -81,6 +100,14 @@ public final class SegmentPaver {
                 }
             }
         }
+    }
+
+    /** An old road ends at the water's edge; its bed is not paved. */
+    private static boolean underWater(WorldGenLevel world, BlockPos pos) {
+        for (int dy = 0; dy <= 8; dy++) {
+            if (world.getFluidState(pos.above(dy)).is(FluidTags.WATER)) return true;
+        }
+        return false;
     }
 
     private static boolean shouldPlaceSlab(int x, int z, int currentY,

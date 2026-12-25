@@ -1,5 +1,6 @@
 package net.shiroha233.roadweaver.features.path.decoration.system;
 
+import net.shiroha233.roadweaver.planning.AtlasNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.util.RandomSource;
@@ -8,10 +9,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.shiroha233.roadweaver.config.ModConfig;
 import net.shiroha233.roadweaver.features.path.decoration.base.Decoration;
+import net.shiroha233.roadweaver.features.path.decoration.types.DeadPostDecoration;
 import net.shiroha233.roadweaver.features.path.decoration.types.DistanceSignDecoration;
-import net.shiroha233.roadweaver.features.path.decoration.types.FallbackLanternDecoration;
-import net.shiroha233.roadweaver.features.path.decoration.types.LamppostDecoration;
-import net.shiroha233.roadweaver.features.path.decoration.types.LanternPostDecoration;
 
 import java.util.List;
 import java.util.Set;
@@ -66,19 +65,12 @@ public final class DecorationPlanner {
 
         int interval = Math.max(1, cfg.lampInterval());
         if (segmentIndex % interval == 0) {
-            boolean left = random.nextBoolean();
-            BlockPos shifted = left ? placePos.offset(ortho.getX() * sideOffset, 0, ortho.getZ() * sideOffset)
-                    : placePos.offset(-ortho.getX() * sideOffset, 0, -ortho.getZ() * sideOffset);
+            long roll = AtlasNetwork.mix(world.getSeed(), ((long) placePos.getX() << 32) ^ (placePos.getZ() & 0xffffffffL));
+            if (AtlasNetwork.unit(roll) > 0.3) return; // most are long gone
+            int side = (roll & 1) == 0 ? sideOffset : -sideOffset;
+            BlockPos shifted = placePos.offset(ortho.getX() * side, 0, ortho.getZ() * side);
             shifted = new BlockPos(shifted.getX(), world.getHeight(Heightmap.Types.WORLD_SURFACE_WG, shifted.getX(), shifted.getZ()), shifted.getZ());
-            if (Math.abs(shifted.getY() - placePos.getY()) > 1) {
-                out.add(new FallbackLanternDecoration(shifted, world));
-                return;
-            }
-            if (mode == Mode.ARTIFICIAL) {
-                out.add(new LamppostDecoration(shifted, ortho, world));
-            } else {
-                out.add(new LanternPostDecoration(shifted, ortho, world));
-            }
+            out.add(new DeadPostDecoration(shifted, ortho, world, AtlasNetwork.mix(roll, 1)));
         }
     }
 

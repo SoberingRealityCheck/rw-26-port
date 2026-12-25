@@ -50,6 +50,8 @@ public class BeardifierMixin implements RoadBeardifierAccess {
         try {
             ModConfig cfg = ConfigService.get();
             if (cfg == null) return;
+            // blended roads follow the ground, so nothing is cut or filled for them
+            if (cfg.planning().roadBlend()) return;
 
             LevelAccessor levelAccessor = ((StructureManagerAccessor) mgr).roadweaver$getLevel();
             ServerLevel serverLevel = roadweaver$resolveServerLevel(levelAccessor);

@@ -83,9 +83,12 @@ public final class WorldgenFingerprintService {
                 .orElseThrow(() -> new IllegalStateException("failed to encode noise settings identity")));
         byte[] settingsPayloadBytes = settingsHolder == null
                 ? new byte[0]
-                : serialize(NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(registryNbtOps, settingsHolder.value())
+                // TerraBlender wraps some surface rules in one that no codec knows, so this can fail. The settings'
+                // identity, seed and generator above still tell worlds apart.
+                : NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(registryNbtOps, settingsHolder.value())
                 .result()
-                .orElseThrow(() -> new IllegalStateException("failed to encode noise settings payload")));
+                .map(WorldgenFingerprintService::serialize)
+                .orElse(new byte[0]);
 
         Hasher hasher = Hashing.sha256().newHasher();
         putString(hasher, DOMAIN);

@@ -2,7 +2,6 @@ package net.shiroha233.roadweaver.features.path.decoration.types;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.block.Blocks;
 import net.shiroha233.roadweaver.core.model.WoodAssets;
 import net.shiroha233.roadweaver.features.path.decoration.base.Decoration;
 import net.shiroha233.roadweaver.features.path.decoration.material.BiomeWoodAware;
@@ -23,7 +22,6 @@ public class FenceWaypointDecoration extends Decoration implements BiomeWoodAwar
         BlockPos surfacePos = this.getPos();
         WorldGenLevel world = this.getWorld();
         world.setBlock(surfacePos, wood.fence().defaultBlockState(), 3);
-        world.setBlock(surfacePos.above(), Blocks.TORCH.defaultBlockState(), 3);
     }
 
     @Override
