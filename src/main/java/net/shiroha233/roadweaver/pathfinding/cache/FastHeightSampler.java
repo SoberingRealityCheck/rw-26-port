@@ -1,6 +1,7 @@
 package net.shiroha233.roadweaver.pathfinding.cache;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.RandomState;
 
@@ -18,15 +19,19 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class FastHeightSampler {
 
     private final DensityFunction preliminarySurfaceLevel;
+    /** Set when the atlas mod shapes this world; used for the overworld instead of running the noise stack. */
+    private final AtlasHeights atlas;
     private ConcurrentHashMap<Long, Integer> heightCache = new ConcurrentHashMap<>();
 
-    private FastHeightSampler(DensityFunction preliminarySurfaceLevel) {
+    private FastHeightSampler(DensityFunction preliminarySurfaceLevel, AtlasHeights atlas) {
         this.preliminarySurfaceLevel = preliminarySurfaceLevel;
+        this.atlas = atlas;
     }
 
     public static FastHeightSampler create(ServerLevel level) {
         RandomState randomState = level.getChunkSource().getGeneratorState().randomState();
-        return new FastHeightSampler(randomState.router().preliminarySurfaceLevel());
+        AtlasHeights atlas = level.dimension() == Level.OVERWORLD ? AtlasHeights.find() : null;
+        return new FastHeightSampler(randomState.router().preliminarySurfaceLevel(), atlas);
     }
 
     public int sampleHeight(int x, int z) {
@@ -50,6 +55,7 @@ public final class FastHeightSampler {
     }
 
     private int computeHeight(int x, int z) {
+        if (atlas != null) return atlas.height(x, z);
         // y is ignored by find_top_surface, it scans from its own upper bound
         return (int) preliminarySurfaceLevel.compute(new DensityFunction.SinglePointContext(x, 0, z));
     }
