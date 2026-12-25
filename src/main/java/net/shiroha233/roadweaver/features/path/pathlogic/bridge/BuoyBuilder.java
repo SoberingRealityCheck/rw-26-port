@@ -16,7 +16,6 @@ public final class BuoyBuilder {
 
     private static final BlockState BASE = Blocks.OAK_PLANKS.defaultBlockState();
     private static final BlockState POST = Blocks.OAK_FENCE.defaultBlockState();
-    private static final BlockState LIGHT = Blocks.TORCH.defaultBlockState();
 
     public static void placeBuoy(WorldGenLevel world,
                                 BlockPos center,
@@ -26,12 +25,10 @@ public final class BuoyBuilder {
         if (world == null || center == null) return;
         BlockPos basePos = new BlockPos(center.getX(), seaLevel, center.getZ());
         BlockPos postPos = basePos.above();
-        BlockPos lightPos = basePos.above(2);
 
         world.setBlock(basePos, BASE, 3);
         world.setBlock(postPos, POST, 3);
-        world.setBlock(lightPos, LIGHT, 3);
 
-        AboveColumnClearer.clearAboveColumn(world, lightPos.above(), cfg);
+        AboveColumnClearer.clearAboveColumn(world, postPos.above(), cfg);
     }
 }

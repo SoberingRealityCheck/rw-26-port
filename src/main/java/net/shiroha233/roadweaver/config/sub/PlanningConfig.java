@@ -23,6 +23,7 @@ public final class PlanningConfig implements SubConfig {
 
     /** Also link the atlas mod's cities and warp stations (AtlasRoads). */
     private boolean atlasRoads = false;
+    private boolean roadBlend = true;
     /** Share of the road surface lost to time, 0..1. */
     private double roadWear = 0;
 
@@ -55,11 +56,15 @@ public final class PlanningConfig implements SubConfig {
         copy.planningAlgorithm = this.planningAlgorithm;
         copy.terrainSamplingMode = this.terrainSamplingMode;
         copy.atlasRoads = this.atlasRoads;
+        copy.roadBlend = this.roadBlend;
         copy.roadWear = this.roadWear;
         return copy;
     }
 
     public boolean atlasRoads() { return atlasRoads; }
+
+    /** Roads lie on the ground as it is, in its own blocks, instead of being graded and paved. */
+    public boolean roadBlend() { return roadBlend; }
     public double roadWear() { return roadWear; }
     public int initialPlanRadiusChunks() { return initialPlanRadiusChunks; }
     public void setInitialPlanRadiusChunks(int v) { this.initialPlanRadiusChunks = v; }

@@ -39,6 +39,11 @@ public final class SegmentPaver {
         if (positions.isEmpty())
             return;
 
+        if (cfg.planning().roadBlend()) {
+            BlendedPaver.pave(world, seg, segmentIndex, centers, cfg);
+            return;
+        }
+
         int[] heights = RoadHeightInterpolator.batchInterpolate(positions, segmentIndex, centers, targetY);
         Map<Identifier, NaturalMaterials> naturalMaterials = roadType == 1 ? new HashMap<>() : Map.of();
 

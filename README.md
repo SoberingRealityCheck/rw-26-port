@@ -39,4 +39,14 @@ Off by default. Turn on in `config/roadweaver/roadweaver.json`:
 - A road into a city runs on until it reaches the city's first streets or lots.
 - `roadWear` (0 to 0.9): share of the road surface lost to time, in seeded stretches and ragged patches.
 
+## How roads sit on the land
+
+`planning.roadBlend` (default true) applies to every road the mod makes. Nothing is cut or filled: the track is
+laid into the ground that is there, using blocks that match it (soil, sand, red rock, stone, snow), with a ragged
+edge of varying width, stretches that nearly vanish and a little regrowth
+(`features/path/pathlogic/core/BlendedPaver.java`). Set it to false for graded, paved roads.
+
+The mod places no light sources. Lamp posts are replaced by the odd bare or fallen post, and lights inside the
+bundled roadside buildings are removed or left unlit.
+
 To back out, set `atlasRoads` to false. Roads already planned or built in a world stay.
