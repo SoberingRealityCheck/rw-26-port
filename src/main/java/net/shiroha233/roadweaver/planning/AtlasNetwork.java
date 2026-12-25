@@ -97,10 +97,9 @@ public final class AtlasNetwork {
                 }
                 if (best == Double.MAX_VALUE) continue;
             }
-            // a leg that would cross a place is left out: the place has its own streets.
-            // So is one over a lake: the road ends at one shore and picks up at the other, but creeks are crossed.
-            // Its own two ends are expected to touch it: that is where it meets the streets.
-            if (!crosses(places, a, b, fromX, fromZ, toX, toZ) && !overLake(wet, fromX, fromZ, toX, toZ)) legs.add(new Leg(fromX, fromZ, toX, toZ));
+            // A leg that would cross a place is left out: the place has its own streets.
+            // Its own two ends are expected to touch it: that is where it meets them.
+            if (!crosses(places, a, b, fromX, fromZ, toX, toZ)) legs.add(new Leg(fromX, fromZ, toX, toZ));
             fromX = toX;
             fromZ = toZ;
         }
@@ -112,14 +111,6 @@ public final class AtlasNetwork {
             for (Place p : places) if (p != a && p != b && p.contains(x, z)) return true;
         }
         return false;
-    }
-
-    private static boolean overLake(Footprint wet, int x0, int z0, int x1, int z1) {
-        int samples = (int) Math.max(8, Math.hypot(x1 - x0, z1 - z0) / 16), hits = 0;
-        for (int i = 0; i <= samples; i++) {
-            if (wet.at((int) (x0 + (double) (x1 - x0) * i / samples), (int) (z0 + (double) (z1 - z0) * i / samples))) hits++;
-        }
-        return hits > samples / 5;
     }
 
     /** Where the line from a place's centre towards (tx, tz) leaves its box, plus the margin. */

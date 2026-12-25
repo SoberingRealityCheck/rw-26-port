@@ -503,6 +503,9 @@ public final class RoadPlanningService {
                                         int maxBlockZ,
                                         List<StructureConnection> connections) {
         if (level == null || connections == null || connections.isEmpty()) return;
+        // atlas roads find their own way when they are built (AtlasRoads.route)
+        connections = connections.stream().filter(c -> !AtlasRoads.isLeg(c)).toList();
+        if (connections.isEmpty()) return;
         ModConfig config = ConfigService.get();
         TerrainSamplingMode mode = config.planning().terrainSamplingMode();
         if (mode == null || mode == TerrainSamplingMode.LEGACY_DIRECT) {

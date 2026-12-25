@@ -78,6 +78,30 @@ public final class AtlasHeights {
         }
     }
 
+    /** One above the top water block, or Integer.MIN_VALUE on dry land. */
+    public int waterTop(int x, int z) {
+        try {
+            Object c = column.invoke(atlas, x, z);
+            int fluid = (int) columnFluid.invoke(c);
+            return fluid > (double) columnHeight.invoke(c) ? fluid : Integer.MIN_VALUE;
+        } catch (Throwable t) {
+            throw new IllegalStateException("atlas water at " + x + ", " + z, t);
+        }
+    }
+
+    /** What a traveller stands on: the ground, or the water's top. */
+    public int surface(int x, int z) {
+        try {
+            Object c = column.invoke(atlas, x, z);
+            double h = (double) columnHeight.invoke(c);
+            double local = (double) hills.invoke(atlas, x, z);
+            if (local != 0) h += local * (double) roughness.invoke(atlas, x, z);
+            return (int) Math.floor(Math.max(h, (int) columnFluid.invoke(c)));
+        } catch (Throwable t) {
+            throw new IllegalStateException("atlas surface at " + x + ", " + z, t);
+        }
+    }
+
     public int height(int x, int z) {
         try {
             Object c = column.invoke(atlas, x, z);

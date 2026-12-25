@@ -47,6 +47,11 @@ public final class SegmentPaver {
             int y = heights[i];
             BlockPos pos = new BlockPos(widthBlock.getX(), y, widthBlock.getZ());
 
+            if (cfg.planning().atlasRoads()
+                    && OldCrossing.place(world, pos.getX(), pos.getZ(), segmentIndex, centers, cfg.planning().roadWear())) {
+                continue;
+            }
+
             if (RoadWear.worn(world.getSeed(), pos.getX(), pos.getZ(), cfg.planning().roadWear())) {
                 continue;
             }

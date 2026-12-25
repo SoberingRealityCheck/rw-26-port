@@ -1,6 +1,8 @@
 /* 文件职责：生成单条道路并协调精确地形路径、跨度与附属结构。 */
 package net.shiroha233.roadweaver.features.path.pathlogic.core;
 
+import net.shiroha233.roadweaver.planning.AtlasRoads;
+import java.util.Arrays;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -70,7 +72,8 @@ public final class Road {
         
         TerrainSamplingCache cache = new TerrainSamplingCache();
         PathTerrainField terrain = null;
-        Optional<List<BlockPos>> planned = PlannedPathCache.find(
+        List<BlockPos> oldRoad = AtlasRoads.route(level, connection);
+        Optional<List<BlockPos>> planned = oldRoad != null ? Optional.of(oldRoad) : PlannedPathCache.find(
                 level,
                 connection,
                 TerrainSamplingSessions.forLevel(level).effectiveMode(),
@@ -98,6 +101,7 @@ public final class Road {
             List<RoadSpan> spans = PathSpanExtractor.extractSpans(
                     segments, level, cache, terrain, genConfig.bridgeMinWaterDepth());
             List<Integer> targetY = computeTargetY(level, segments, spans, cache, genConfig);
+            if (oldRoad != null) targetY = overWater(segments, targetY);
             long ownerA2d = PlanningUtils.pos2dKey(rawStart);
             long ownerB2d = PlanningUtils.pos2dKey(rawEnd);
 
@@ -112,6 +116,18 @@ public final class Road {
             if (terrain != null) terrain.dispose();
             cache.clear();
         }
+    }
+
+    /** Raises the profile to the water's top where it crosses, and ramps the banks up to it. */
+    private static List<Integer> overWater(List<RoadSegmentPlacement> segments, List<Integer> targetY) {
+        int[] y = targetY.stream().mapToInt(Integer::intValue).toArray();
+        for (int i = 0; i < y.length; i++) {
+            BlockPos p = segments.get(i).middlePos();
+            y[i] = Math.max(y[i], AtlasRoads.waterTop(p.getX(), p.getZ()));
+        }
+        for (int i = 2; i < y.length; i++) y[i] = Math.max(y[i], y[i - 2] - 1);
+        for (int i = y.length - 3; i >= 0; i--) y[i] = Math.max(y[i], y[i + 2] - 1);
+        return Arrays.stream(y).boxed().toList();
     }
 
     private static int getRandomWidth(RandomSource rnd, PathFeatureConfig cfg) {

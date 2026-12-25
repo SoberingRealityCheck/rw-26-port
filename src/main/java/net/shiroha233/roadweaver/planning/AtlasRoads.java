@@ -2,6 +2,7 @@ package net.shiroha233.roadweaver.planning;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.shiroha233.roadweaver.config.ConfigService;
 import net.shiroha233.roadweaver.core.model.StructureConnection;
 import net.shiroha233.roadweaver.pathfinding.cache.AtlasHeights;
@@ -10,7 +11,9 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Roads between the elysium_atlas mod's ruined cities and warp stations, on top of the structure roads.
@@ -20,6 +23,8 @@ public final class AtlasRoads {
     private static final Logger LOG = LoggerFactory.getLogger("RoadWeaver/AtlasRoads");
 
     private static Object builtFor;
+    private static volatile AtlasHeights land;
+    private static volatile Set<Long> legKeys = Set.of();
     private static List<AtlasNetwork.Leg> legs = List.of();
 
     private AtlasRoads() {}
@@ -37,12 +42,52 @@ public final class AtlasRoads {
         return out;
     }
 
+    /** Whether the planner made this connection from the atlas network, so it is routed here and not by the pathfinder. */
+    static boolean isLeg(StructureConnection c) {
+        return legKeys.contains(key(c.from().getX(), c.from().getZ(), c.to().getX(), c.to().getZ()));
+    }
+
+    /** The path for an atlas connection, or null for any other. Worked out afresh, so it survives a restart. */
+    public static List<BlockPos> route(ServerLevel level, StructureConnection connection) {
+        if (!ConfigService.get().planning().atlasRoads() || !level.dimension().equals(Level.OVERWORLD)) return null;
+        network(level);
+        if (!isLeg(connection)) return null;
+        AtlasHeights heights = land;
+        List<BlockPos> out = new ArrayList<>();
+        for (int[] p : AtlasRoute.find(connection.from().getX(), connection.from().getZ(),
+                connection.to().getX(), connection.to().getZ(), heights::surface, heights::wet)) {
+            out.add(new BlockPos(p[0], heights.surface(p[0], p[1]), p[1]));
+        }
+        return out;
+    }
+
+    /** One above the top water block of an atlas river or lake here, or Integer.MIN_VALUE where there is none. */
+    public static int waterTop(int x, int z) {
+        AtlasHeights heights = land();
+        return heights == null ? Integer.MIN_VALUE : heights.waterTop(x, z);
+    }
+
+    /** Chunks are paved in sessions where nothing has planned yet, so this loads on first use. */
+    private static AtlasHeights land() {
+        AtlasHeights heights = land;
+        if (heights == null) land = heights = AtlasHeights.find();
+        return heights;
+    }
+
+    private static long key(int x0, int z0, int x1, int z1) {
+        return AtlasNetwork.mix(AtlasNetwork.mix(x0, z0), AtlasNetwork.mix(x1, z1));
+    }
+
     private static synchronized List<AtlasNetwork.Leg> network(ServerLevel level) {
         AtlasHeights heights = AtlasHeights.find();
         if (heights == null) return List.of();
         if (builtFor != level) {
             List<AtlasNetwork.Place> places = places(heights.atlas());
             legs = AtlasNetwork.build(places, level.getSeed(), heights::height, heights::wet, level.getSeaLevel());
+            Set<Long> keys = new HashSet<>();
+            for (AtlasNetwork.Leg l : legs) keys.add(key(l.fromX(), l.fromZ(), l.toX(), l.toZ()));
+            legKeys = keys;
+            land = heights;
             builtFor = level;
             LOG.info("Atlas roads: {} places, {} road legs", places.size(), legs.size());
         }

@@ -31,8 +31,11 @@ Off by default. Turn on in `config/roadweaver/roadweaver.json`:
 
 - `atlasRoads`: neighbouring places are always linked, some looser pairs depend on the world seed, and each road
   wanders on seeded noise, then settles for the flattest dry ground near that line (`planning/AtlasNetwork.java`).
-- Water: the planner goes round lakes, stretches that would cross one are left out, and no road block is laid
-  under water, so a road ends at the shore. Bridges are only built over sea-level water, as before.
+- Routes: each leg is searched on an 8-block grid that charges for slope, so roads go round hills rather than
+  straight up them (`planning/AtlasRoute.java`).
+- Water: routes avoid it where they can. Where a road does cross an atlas river or lake
+  (`features/path/pathlogic/core/OldCrossing.java`), up to 10 blocks wide becomes a ford or a low span, and wider
+  becomes a ruined bridge on piers with seeded gaps. Over 100 blocks only the stubs at each bank stand.
 - A road into a city runs on until it reaches the city's first streets or lots.
 - `roadWear` (0 to 0.9): share of the road surface lost to time, in seeded stretches and ragged patches.
 
