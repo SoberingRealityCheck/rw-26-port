@@ -13,11 +13,22 @@ import java.util.function.IntBinaryOperator;
  * wanders sideways on seeded noise, then settles for the flattest dry ground near that line.
  */
 public final class AtlasNetwork {
-    /** A box a road must not enter; a road to it stops at its edge. */
-    public record Place(String name, int minX, int minZ, int maxX, int maxZ) {
+    /** What part of a place's box is actually built on. */
+    @FunctionalInterface
+    public interface Footprint {
+        boolean at(int x, int z);
+    }
+
+    /** A place a road must not enter; a road to it stops where its footprint begins. */
+    public record Place(String name, int minX, int minZ, int maxX, int maxZ, Footprint built) {
+        public Place(String name, int minX, int minZ, int maxX, int maxZ) {
+            this(name, minX, minZ, maxX, maxZ, (x, z) -> true);
+        }
         double x() { return (minX + maxX) / 2.0; }
         double z() { return (minZ + maxZ) / 2.0; }
-        boolean contains(double px, double pz) { return px >= minX && px <= maxX && pz >= minZ && pz <= maxZ; }
+        boolean contains(double px, double pz) {
+            return px >= minX && px <= maxX && pz >= minZ && pz <= maxZ && built.at((int) px, (int) pz);
+        }
     }
 
     /** One stretch of road, short enough for the pathfinder. */
@@ -31,13 +42,13 @@ public final class AtlasNetwork {
 
     private AtlasNetwork() {}
 
-    public static List<Leg> build(List<Place> places, long seed, IntBinaryOperator height, int seaLevel) {
+    public static List<Leg> build(List<Place> places, long seed, IntBinaryOperator height, Footprint wet, int seaLevel) {
         List<Leg> legs = new ArrayList<>();
         for (int i = 0; i < places.size(); i++) {
             for (int j = i + 1; j < places.size(); j++) {
                 Place a = places.get(i), b = places.get(j);
                 long pair = mix(seed, mix(a.name().hashCode(), b.name().hashCode()));
-                if (distance(a, b) <= MAX_LINK && linked(places, a, b, pair)) route(legs, places, a, b, pair, height, seaLevel);
+                if (distance(a, b) <= MAX_LINK && linked(places, a, b, pair)) route(legs, places, a, b, pair, height, wet, seaLevel);
             }
         }
         return legs;
@@ -56,7 +67,7 @@ public final class AtlasNetwork {
     }
 
     private static void route(List<Leg> legs, List<Place> places, Place a, Place b, long pair,
-                              IntBinaryOperator height, int seaLevel) {
+                              IntBinaryOperator height, Footprint wet, int seaLevel) {
         double[] start = edge(a, b.x(), b.z()), end = edge(b, a.x(), a.z());
         double dx = end[0] - start[0], dz = end[1] - start[1], length = Math.hypot(dx, dz);
         if (length < 64) return;
@@ -72,12 +83,12 @@ public final class AtlasNetwork {
                 double wander = sway * Math.sin(Math.PI * t) * (noise(pair, t * length / 2400) + 0.5 * noise(mix(pair, 2), t * length / 900));
                 int last = height.applyAsInt(fromX, fromZ);
                 double best = Double.MAX_VALUE;
-                for (int off = -256; off <= 256; off += 128) {
+                for (int off = -512; off <= 512; off += 128) {
                     double px = start[0] + dx * t + nx * (wander + off), pz = start[1] + dz * t + nz * (wander + off);
                     int x = snap(px), z = snap(pz);
                     if (places.stream().anyMatch(p -> p.contains(x, z))) continue;
                     int h = height.applyAsInt(x, z);
-                    double cost = 4 * Math.abs(h - last) + Math.abs(off) / 32.0 + (h <= seaLevel ? 10_000 : 0);
+                    double cost = 4 * Math.abs(h - last) + Math.abs(off) / 32.0 + (h <= seaLevel || wet.at(x, z) ? 10_000 : 0);
                     if (cost < best) {
                         best = cost;
                         toX = x;
@@ -86,19 +97,29 @@ public final class AtlasNetwork {
                 }
                 if (best == Double.MAX_VALUE) continue;
             }
-            // a leg that would cross a place is left out: the place has its own streets
-            if (!crosses(places, fromX, fromZ, toX, toZ)) legs.add(new Leg(fromX, fromZ, toX, toZ));
+            // a leg that would cross a place is left out: the place has its own streets.
+            // So is one over a lake: the road ends at one shore and picks up at the other, but creeks are crossed.
+            // Its own two ends are expected to touch it: that is where it meets the streets.
+            if (!crosses(places, a, b, fromX, fromZ, toX, toZ) && !overLake(wet, fromX, fromZ, toX, toZ)) legs.add(new Leg(fromX, fromZ, toX, toZ));
             fromX = toX;
             fromZ = toZ;
         }
     }
 
-    private static boolean crosses(List<Place> places, int x0, int z0, int x1, int z1) {
+    private static boolean crosses(List<Place> places, Place a, Place b, int x0, int z0, int x1, int z1) {
         for (int i = 0; i <= 16; i++) {
             double x = x0 + (x1 - x0) * i / 16.0, z = z0 + (z1 - z0) * i / 16.0;
-            for (Place p : places) if (p.contains(x, z)) return true;
+            for (Place p : places) if (p != a && p != b && p.contains(x, z)) return true;
         }
         return false;
+    }
+
+    private static boolean overLake(Footprint wet, int x0, int z0, int x1, int z1) {
+        int samples = (int) Math.max(8, Math.hypot(x1 - x0, z1 - z0) / 16), hits = 0;
+        for (int i = 0; i <= samples; i++) {
+            if (wet.at((int) (x0 + (double) (x1 - x0) * i / samples), (int) (z0 + (double) (z1 - z0) * i / samples))) hits++;
+        }
+        return hits > samples / 5;
     }
 
     /** Where the line from a place's centre towards (tx, tz) leaves its box, plus the margin. */
@@ -108,6 +129,12 @@ public final class AtlasNetwork {
         double sx = dx == 0 ? Double.MAX_VALUE : ((p.maxX() - p.minX()) / 2.0 + MARGIN) / Math.abs(dx);
         double sz = dz == 0 ? Double.MAX_VALUE : ((p.maxZ() - p.minZ()) / 2.0 + MARGIN) / Math.abs(dz);
         double s = Math.min(1, Math.min(sx, sz));
+        // A city's box has open country around its streets: carry the road in until it meets them.
+        for (double t = s; t > 0; t -= 16 / d) {
+            if (p.built().at((int) (p.x() + dx * t), (int) (p.z() + dz * t))) {
+                return new double[] {p.x() + dx * t, p.z() + dz * t};
+            }
+        }
         return new double[] {p.x() + dx * s, p.z() + dz * s};
     }
 

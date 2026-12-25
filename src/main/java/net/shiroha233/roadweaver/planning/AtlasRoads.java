@@ -42,7 +42,7 @@ public final class AtlasRoads {
         if (heights == null) return List.of();
         if (builtFor != level) {
             List<AtlasNetwork.Place> places = places(heights.atlas());
-            legs = AtlasNetwork.build(places, level.getSeed(), heights::height, level.getSeaLevel());
+            legs = AtlasNetwork.build(places, level.getSeed(), heights::height, heights::wet, level.getSeaLevel());
             builtFor = level;
             LOG.info("Atlas roads: {} places, {} road legs", places.size(), legs.size());
         }
@@ -54,9 +54,10 @@ public final class AtlasRoads {
         try {
             for (Object city : (List<?>) atlas.getClass().getField("cities").get(atlas)) {
                 Class<?> c = city.getClass();
+                Method kind = c.getMethod("kind", int.class, int.class);
                 out.add(new AtlasNetwork.Place((String) c.getField("name").get(city),
                         c.getField("x0").getInt(city), c.getField("z0").getInt(city),
-                        c.getField("x1").getInt(city), c.getField("z1").getInt(city)));
+                        c.getField("x1").getInt(city), c.getField("z1").getInt(city), built(city, kind)));
             }
             Class<?> sites = Class.forName("dev.elysium.atlas.site.Sites", true, atlas.getClass().getClassLoader());
             for (Object site : (List<?>) sites.getMethod("of", atlas.getClass()).invoke(null, atlas)) {
@@ -68,6 +69,17 @@ public final class AtlasRoads {
             LOG.warn("Atlas roads: elysium_atlas places could not be read", changed);
         }
         return out;
+    }
+
+    /** A city column that holds anything: kind 0 is open country. */
+    private static AtlasNetwork.Footprint built(Object city, Method kind) {
+        return (x, z) -> {
+            try {
+                return (int) kind.invoke(city, x, z) != 0;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("city kind at " + x + ", " + z, e);
+            }
+        };
     }
 
     private static Object get(Object record, String component) throws ReflectiveOperationException {

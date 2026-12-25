@@ -31,6 +31,9 @@ Off by default. Turn on in `config/roadweaver/roadweaver.json`:
 
 - `atlasRoads`: neighbouring places are always linked, some looser pairs depend on the world seed, and each road
   wanders on seeded noise, then settles for the flattest dry ground near that line (`planning/AtlasNetwork.java`).
+- Water: the planner goes round lakes, stretches that would cross one are left out, and no road block is laid
+  under water, so a road ends at the shore. Bridges are only built over sea-level water, as before.
+- A road into a city runs on until it reaches the city's first streets or lots.
 - `roadWear` (0 to 0.9): share of the road surface lost to time, in seeded stretches and ragged patches.
 
 To back out, set `atlasRoads` to false. Roads already planned or built in a world stay.
